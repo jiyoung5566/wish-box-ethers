@@ -1,65 +1,110 @@
-import Image from "next/image";
+'use client'
+
+import { useState, useEffect } from 'react'
+import { ethers } from 'ethers'
+import WishBox from '@/lib/WishBox.json'
+import { contractAddress } from '@/lib/constants'
 
 export default function Home() {
+  const [account, setAccount] = useState('')
+  const [contract, setContract] = useState<ethers.Contract | null>(null)
+  const [wishes, setWishes] = useState<string[]>([])
+  const [newWish, setNewWish] = useState('')
+
+  useEffect(() => {
+    connectWallet()
+  }, [])
+
+  async function connectWallet() {
+    if (typeof window === 'undefined' || !window.ethereum) {
+      alert('MetaMask를 설치해주세요!')
+      return
+    }
+
+    const provider = new ethers.BrowserProvider(window.ethereum)
+    const signer = await provider.getSigner()
+    const address = await signer.getAddress()
+    setAccount(address)
+
+    const contractInstance = new ethers.Contract(
+      contractAddress,
+      WishBox,
+      signer
+    )
+    setContract(contractInstance)
+
+    const data = await contractInstance.getWishes()
+    setWishes(data)
+  }
+
+  async function addWish() {
+    if (!newWish || !contract) return
+
+    const tx = await contract.addWish(newWish)
+    await tx.wait()
+
+    const updated = await contract.getWishes()
+    setWishes(updated)
+    setNewWish('')
+  }
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="font-sans min-h-screen p-8 sm:p-20 max-w-4xl mx-auto">
+      <h1 className="text-3xl font-bold mb-6">🎁 Wish Box</h1>
+      <h1 className="text-2xl font-bold mb-6">92313415 안지영</h1>
+
+      <section className="mb-6 p-4 border rounded-md">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <div className="text-sm text-gray-500">계정</div>
+            <div className="font-mono break-all">
+              {account ?? '연결되지 않음'}
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      <section className="mb-6 p-4 border rounded-md">
+        <div className="mb-3">
+          <label className="block text-sm text-gray-500 mb-1">소원 빌기</label>
+          <input
+            value={newWish}
+            onChange={(e) => setNewWish(e.target.value)}
+            placeholder="소원을 입력하세요..."
+            className="w-full border rounded-md px-3 py-2"
+          />
+          <div className="flex gap-3">
+            <button
+              onClick={addWish}
+              className="bg-blue-500 text-white px-3 py-1 rounded hover:bg-blue-600"
+            >
+              소원 추가
+            </button>
+          </div>
         </div>
-      </main>
+      </section>
+
+      <section className="mb-6 p-4 border rounded-md">
+        <div className="mb-3">
+          <div className="text-sm text-gray-500 mb-1">소원 목록</div>
+          <ul className="space-y-2">
+            {wishes.length === 0 ? (
+              <li className="border rounded p-2 bg-white shadow-sm text-center text-gray-400">
+                아직 소원이 없어요.
+              </li>
+            ) : (
+              wishes.map((wish, i) => (
+                <li
+                  key={i}
+                  className="border rounded p-2 bg-white shadow-sm text-gray-600 text-center break-all font-mono"
+                >
+                  {wish}
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      </section>
     </div>
-  );
+  )
 }
